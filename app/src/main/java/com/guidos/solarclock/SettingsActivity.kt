@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.WallpaperManager
+import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -13,9 +14,11 @@ import android.graphics.Typeface
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import android.provider.Settings
 import android.text.InputType
 import android.util.TypedValue
 import android.view.Gravity
@@ -39,6 +42,8 @@ class SettingsActivity : Activity() {
     private lateinit var latIn: EditText
     private lateinit var lonIn: EditText
     private lateinit var playBtn: Button
+    private lateinit var widgetStatus: TextView
+    private lateinit var exactBtn: Button
     private val prefs by lazy { Prefs.get(this) }
 
     private val ink = Color.rgb(242, 239, 232)
@@ -77,6 +82,15 @@ class SettingsActivity : Activity() {
         col.addView(row(playBtn, button("Set as wallpaper") { setWallpaper() }))
         col.addView(label("When Android asks, choose \"Home and lock screens\". Some phones, including many Samsung models, only allow live wallpapers on the home screen.", 13f, dim))
 
+        // Home screen widget
+        col.addView(section("Home screen widget"))
+        col.addView(label("Long-press an empty spot on your home screen, tap Widgets, and find Solar Clock. Make it taller than it is wide to add the sunrise and sunset row. Tap the widget to open these settings.", 13f, dim))
+        col.addView(row(button("Add widget to home screen") { pinWidget() }))
+        widgetStatus = label("", 13f, dim)
+        col.addView(widgetStatus)
+        exactBtn = button("Allow updates every minute") { requestExactAlarms() }
+        col.addView(row(exactBtn))
+
         // Location
         col.addView(section("Location"))
         val s = Prefs.load(this)
@@ -96,6 +110,24 @@ class SettingsActivity : Activity() {
         col.addView(toggle("Show sunrise and sunset row", Prefs.K_FOOTER, Prefs.DEF_FOOTER))
         col.addView(seek("Dial size", Prefs.K_SIZE, 50, 100, (Prefs.DEF_SIZE * 100).roundToInt()))
         col.addView(seek("Dial height on screen", Prefs.K_Y, 35, 75, (Prefs.DEF_Y * 100).roundToInt()))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshWidgetStatus()
+        WidgetUpdater.scheduleNext(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        WidgetUpdater.updateAll(this)   // push any setting changes to the widgets
+    }
+
+    private fun refreshWidgetStatus() {
+        val everyMinute = WidgetUpdater.canUpdateEveryMinute(this)
+        widgetStatus.text = if (everyMinute) "The widget updates every minute."
+        else "The widget updates every minute while Solar Clock is your wallpaper, otherwise about every 10 minutes (an Android limit). Allow alarms to make it every minute always."
+        exactBtn.visibility = if (everyMinute) View.GONE else View.VISIBLE
     }
 
     // ---------- UI helpers ----------
@@ -190,6 +222,24 @@ class SettingsActivity : Activity() {
             } catch (e2: ActivityNotFoundException) {
                 toast("This phone has no live wallpaper picker")
             }
+        }
+    }
+
+    private fun pinWidget() {
+        val mgr = AppWidgetManager.getInstance(this)
+        if (mgr.isRequestPinAppWidgetSupported) {
+            mgr.requestPinAppWidget(ComponentName(this, SolarWidgetProvider::class.java), null, null)
+        } else {
+            toast("Add it from your home screen's widget list")
+        }
+    }
+
+    private fun requestExactAlarms() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+        } catch (e: ActivityNotFoundException) {
+            toast("Open Settings > Apps > Solar Clock > Alarms & reminders")
         }
     }
 

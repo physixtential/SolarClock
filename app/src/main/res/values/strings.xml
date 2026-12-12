@@ -2,4 +2,6 @@
 <resources>
     <string name="app_name">Solar Clock</string>
     <string name="wp_desc">A 24 hour dial where the sun sits at the top at true solar noon and at the bottom at solar midnight.</string>
+    <string name="widget_label">Solar Clock</string>
+    <string name="widget_desc">Solar dial: sun at the top at solar noon, bottom at solar midnight. Make it taller than wide to add the sunrise and sunset row.</string>
 </resources>

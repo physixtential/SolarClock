@@ -20,6 +20,14 @@ Open this folder in Android Studio, let it sync, plug in the phone, press Run.
 Open Solar Clock, tap "Set as wallpaper", then "Set wallpaper" and choose "Home and lock screens".
 Some phones, including many Samsung models, only allow live wallpapers on the home screen.
 
+## Home screen widget
+Long-press the home screen, tap Widgets, drag "Solar Clock" out (or use "Add widget to home screen" in the app).
+It is resizable; make it taller than wide to add the sunrise/sunset row. Tap it to open the settings.
+
+Refresh rate: every minute while Solar Clock is your wallpaper (the wallpaper drives it), or every minute
+if you allow "Alarms & reminders" for the app. Otherwise Android 12+ limits it to about every 10 minutes.
+Nothing runs while the screen is off.
+
 ## Settings (in the app)
 - Location: typed coordinates or "Use my location". Default Roseburg, OR (43.2165, -123.3417).
 - Show clock and date on the dial: off by default, since the lock screen draws its own clock.
@@ -31,6 +39,7 @@ Some phones, including many Samsung models, only allow live wallpapers on the ho
 - `SolarMath.kt`: sun and moon positions, hour angle, sunrise/sunset (SunCalc / Meeus low precision).
 - `DialRenderer.kt`: draws the dial on any Canvas.
 - `SolarWallpaperService.kt`: the live wallpaper engine.
+- `SolarWidgetProvider.kt`, `WidgetUpdater.kt`: home screen widget and its refresh scheduling.
 - `SettingsActivity.kt`, `DialView.kt`: settings screen with live preview.
 
 `app/debug.keystore` is a throwaway debug key (password `android`) so builds from different machines

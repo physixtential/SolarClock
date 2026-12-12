@@ -115,18 +115,60 @@ class DialRenderer(private val context: Context) {
         c.restore()
     }
 
+    /** Full-screen layout for the live wallpaper (lock screen / home screen). */
     fun draw(c: Canvas, w: Float, h: Float, t: Long, s: DialSettings) {
         c.drawColor(Color.BLACK)
         val u = w / 100f
-        val phi = s.lat * SolarMath.RAD
-        val sun = SolarMath.sun(t, s.lon)
-        val moon = SolarMath.moon(t, s.lon)
-        val sunAlt = Math.toDegrees(SolarMath.altitude(sun.ha, sun.dec, phi))
-
         val labelPad = 9f * u
         val cx = w / 2f
         val cy = h * s.dialY
         val r = max(15f * u, s.dialSize * w / 2f - labelPad)
+        drawDial(c, cx, cy, r, u, 1f, t, s)
+
+        // Optional clock and date (the lock screen usually draws its own)
+        if (s.showClock) {
+            val is24 = DateFormat.is24HourFormat(context)
+            val timeFmt = SimpleDateFormat(if (is24) "H:mm" else "h:mm", Locale.getDefault())
+            text.typeface = thin
+            text.textSize = 18f * u
+            text.color = ink
+            c.drawText(timeFmt.format(Date(t)), cx, h * 0.15f, text)
+            text.typeface = light
+            text.textSize = 4.2f * u
+            text.color = dim
+            c.drawText(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(t)), cx, h * 0.15f + 6.5f * u, text)
+        }
+
+        if (s.showFooter) drawFooter(c, w, min(cy + r + labelPad + 7f * u, h - 10f * u), u, t, s)
+    }
+
+    /**
+     * Home screen widget layout: dial fitted to the box on a transparent bitmap
+     * (the widget's rounded black background shows through). Larger text for small sizes.
+     * The sunrise/sunset row is added when the widget is taller than it is wide.
+     */
+    fun drawWidget(c: Canvas, w: Float, h: Float, t: Long, s: DialSettings) {
+        val scale = 1.3f
+        val showFoot = s.showFooter && h >= w * 1.12f
+        val footH = if (showFoot) min(w, h) * 0.18f else 0f
+        val boxH = h - footH
+        val side = min(w, boxH)
+        val u = side / 100f
+        val labelPad = 9f * u * scale
+        val r = max(10f * u, side / 2f - labelPad)
+        drawDial(c, w / 2f, boxH / 2f, r, u, scale, t, s)
+        if (showFoot) {
+            val uf = min(w / 100f, footH / 11f)
+            drawFooter(c, w, boxH + 3.6f * uf, uf, t, s)
+        }
+    }
+
+    /** The dial itself. u = layout unit (1% of the reference width), ts = text scale. */
+    private fun drawDial(c: Canvas, cx: Float, cy: Float, r: Float, u: Float, ts: Float, t: Long, s: DialSettings) {
+        val phi = s.lat * SolarMath.RAD
+        val sun = SolarMath.sun(t, s.lon)
+        val moon = SolarMath.moon(t, s.lon)
+        val sunAlt = Math.toDegrees(SolarMath.altitude(sun.ha, sun.dec, phi))
         val th = max(1.5f * u, r * 0.075f)
         line.strokeWidth = max(1f, 0.25f * u)
 
@@ -170,7 +212,7 @@ class DialRenderer(private val context: Context) {
             line.color = Color.argb(90, 255, 210, 150)
             dashed(c, x1, y1, x2, y1, 1.5f * u, 1.5f * u, line)
             text.typeface = light
-            text.textSize = max(2.6f * u, r * 0.055f)
+            text.textSize = max(2.6f * u, r * 0.055f) * ts
             text.color = Color.argb(140, 255, 210, 150)
             c.drawText("horizon", cx, y1 - 1f * u, text)
         }
@@ -178,7 +220,7 @@ class DialRenderer(private val context: Context) {
         // Civil clock hours placed where the sun actually is at that time today
         val tick = Calendar.getInstance().apply { timeInMillis = t }
         text.typeface = light
-        text.textSize = max(2.6f * u, r * 0.06f)
+        text.textSize = max(2.6f * u, r * 0.06f) * ts
         text.color = Color.argb(153, 242, 239, 232)
         for (hr in 0 until 24) {
             tick.set(Calendar.HOUR_OF_DAY, hr)
@@ -192,7 +234,7 @@ class DialRenderer(private val context: Context) {
             line.color = if (major) Color.argb(153, 255, 255, 255) else Color.argb(72, 255, 255, 255)
             c.drawLine(px(cx, r1, ha), py(cy, r1, ha), px(cx, r2, ha), py(cy, r2, ha), line)
             if (major) {
-                val rl = r + th / 2f + 4.6f * u
+                val rl = r + th / 2f + 2.6f * u + text.textSize * 0.75f
                 c.drawText(hr.toString(), px(cx, rl, ha), py(cy, rl, ha) + text.textSize * 0.35f, text)
             }
         }
@@ -240,62 +282,50 @@ class DialRenderer(private val context: Context) {
         val az = (Math.toDegrees(SolarMath.azimuth(sun.ha, sun.dec, phi)) + 180 + 360) % 360
 
         text.typeface = light
-        text.textSize = max(2.8f * u, r * 0.065f)
+        text.textSize = max(2.8f * u, r * 0.065f) * ts
         text.color = Color.argb(128, 242, 239, 232)
-        c.drawText("solar time", cx, cy - r * 0.15f + text.textSize * 0.35f, text)
+        c.drawText("solar time", cx, cy - r * 0.15f * ts + text.textSize * 0.35f, text)
         text.typeface = thin
         text.textSize = max(6f * u, r * 0.24f)
         text.color = ink
         c.drawText(String.format(Locale.US, "%02d:%02d", sm / 60, sm % 60), cx, cy + r * 0.02f + text.textSize * 0.35f, text)
         text.typeface = light
-        text.textSize = max(2.6f * u, r * 0.06f)
+        text.textSize = max(2.6f * u, r * 0.06f) * ts
         text.color = Color.argb(128, 242, 239, 232)
         val diffText = when {
             diff == 0 -> "matches your clock"
             diff < 0 -> "${-diff} min behind your clock"
             else -> "$diff min ahead of your clock"
         }
-        c.drawText(diffText, cx, cy + r * 0.17f + text.textSize * 0.35f, text)
+        c.drawText(diffText, cx, cy + r * 0.17f * ts + text.textSize * 0.35f, text)
         text.color = if (up) Color.argb(217, 255, 213, 138) else Color.argb(191, 255, 154, 106)
         val altText = String.format(Locale.US, "sun %s%.1f°  ·  az %.0f°  ·  moon %d%%",
             if (sunAlt >= 0) "+" else "−", abs(sunAlt), az, (moon.fraction * 100).roundToInt())
-        c.drawText(altText, cx, cy + r * 0.29f + text.textSize * 0.35f, text)
+        c.drawText(altText, cx, cy + r * 0.29f * ts + text.textSize * 0.35f, text)
+    }
 
-        // Optional clock and date (the lock screen usually draws its own)
-        if (s.showClock) {
-            val is24 = DateFormat.is24HourFormat(context)
-            val timeFmt = SimpleDateFormat(if (is24) "H:mm" else "h:mm", Locale.getDefault())
-            text.typeface = thin
-            text.textSize = 18f * u
-            text.color = ink
-            c.drawText(timeFmt.format(Date(t)), cx, h * 0.15f, text)
-            text.typeface = light
-            text.textSize = 4.2f * u
+    /** Sunrise / solar noon / sunset / daylight row. */
+    private fun drawFooter(c: Canvas, w: Float, top: Float, u: Float, t: Long, s: DialSettings) {
+        val phi = s.lat * SolarMath.RAD
+        val sun = SolarMath.sun(t, s.lon)
+        val h0 = SolarMath.hourAngleAt(-0.833 * SolarMath.RAD, sun.dec, phi)
+        val ev = SolarMath.dayEvents(t, s.lat, s.lon)
+        val tf = DateFormat.getTimeFormat(context)
+        fun fmt(ms: Long?): String = if (ms == null) "none" else tf.format(Date(ms))
+        val lenMin = if (ev.rise != null && ev.set != null) (ev.set - ev.rise) / 60000.0
+        else if (h0 == null && SolarMath.altitude(0.0, sun.dec, phi) > 0) 1440.0 else 0.0
+        val total = lenMin.roundToInt()
+        val labels = arrayOf("Sunrise", "Solar noon", "Sunset", "Daylight")
+        val values = arrayOf(fmt(ev.rise), fmt(ev.noon), fmt(ev.set), String.format(Locale.US, "%dh %02dm", total / 60, total % 60))
+        text.typeface = light
+        for (i in 0 until 4) {
+            val x = w * (0.125f + 0.25f * i)
+            text.textSize = 3.1f * u
             text.color = dim
-            c.drawText(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(t)), cx, h * 0.15f + 6.5f * u, text)
-        }
-
-        // Sunrise / solar noon / sunset / daylight row
-        if (s.showFooter) {
-            val ev = SolarMath.dayEvents(t, s.lat, s.lon)
-            val tf = DateFormat.getTimeFormat(context)
-            fun fmt(ms: Long?): String = if (ms == null) "none" else tf.format(Date(ms))
-            val lenMin = if (ev.rise != null && ev.set != null) (ev.set - ev.rise) / 60000.0
-            else if (h0 == null && SolarMath.altitude(0.0, sun.dec, phi) > 0) 1440.0 else 0.0
-            val total = lenMin.roundToInt()
-            val labels = arrayOf("Sunrise", "Solar noon", "Sunset", "Daylight")
-            val values = arrayOf(fmt(ev.rise), fmt(ev.noon), fmt(ev.set), String.format(Locale.US, "%dh %02dm", total / 60, total % 60))
-            val top = min(cy + r + labelPad + 7f * u, h - 10f * u)
-            text.typeface = light
-            for (i in 0 until 4) {
-                val x = w * (0.125f + 0.25f * i)
-                text.textSize = 3.1f * u
-                text.color = dim
-                c.drawText(labels[i], x, top, text)
-                text.textSize = 4.3f * u
-                text.color = ink
-                c.drawText(values[i], x, top + 5.5f * u, text)
-            }
+            c.drawText(labels[i], x, top, text)
+            text.textSize = 4.3f * u
+            text.color = ink
+            c.drawText(values[i], x, top + 5.5f * u, text)
         }
     }
 }

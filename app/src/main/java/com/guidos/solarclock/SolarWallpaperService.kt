@@ -82,6 +82,13 @@ class SolarWallpaperService : WallpaperService() {
                     }
                 }
             }
+            if (visible && !isPreview) {
+                // Wallpaper visible means the home screen is showing: keep widgets minute-accurate too
+                try {
+                    WidgetUpdater.onWallpaperTick(this@SolarWallpaperService)
+                } catch (e: Exception) {
+                }
+            }
             if (visible) {
                 // Next redraw just after the minute turns over (sun moves 0.25 deg per minute)
                 val now = System.currentTimeMillis()
