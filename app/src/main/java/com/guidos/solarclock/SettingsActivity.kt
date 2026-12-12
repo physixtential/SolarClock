@@ -43,7 +43,8 @@ class SettingsActivity : Activity() {
     private lateinit var lonIn: EditText
     private lateinit var playBtn: Button
     private lateinit var widgetStatus: TextView
-    private lateinit var exactBtn: Button
+    private lateinit var fastSwitch: Switch
+    private var settingSwitch = false
     private val prefs by lazy { Prefs.get(this) }
 
     private val ink = Color.rgb(242, 239, 232)
@@ -88,8 +89,14 @@ class SettingsActivity : Activity() {
         col.addView(row(button("Add widget to home screen") { pinWidget() }))
         widgetStatus = label("", 13f, dim)
         col.addView(widgetStatus)
-        exactBtn = button("Allow updates every minute") { requestExactAlarms() }
-        col.addView(row(exactBtn))
+        fastSwitch = Switch(this).apply {
+            text = "Update widget every minute"
+            textSize = 16f
+            setTextColor(ink)
+            setPadding(0, dp(10f), 0, dp(10f))
+            setOnCheckedChangeListener { _, checked -> if (!settingSwitch) onFastToggled(checked) }
+        }
+        col.addView(fastSwitch)
 
         // Location
         col.addView(section("Location"))
@@ -124,10 +131,26 @@ class SettingsActivity : Activity() {
     }
 
     private fun refreshWidgetStatus() {
-        val everyMinute = WidgetUpdater.canUpdateEveryMinute(this)
-        widgetStatus.text = if (everyMinute) "The widget updates every minute."
-        else "The widget updates every minute while Solar Clock is your wallpaper, otherwise about every 10 minutes (an Android limit). Allow alarms to make it every minute always."
-        exactBtn.visibility = if (everyMinute) View.GONE else View.VISIBLE
+        val wanted = WidgetUpdater.fastWanted(this)
+        val allowed = WidgetUpdater.exactAllowed(this)
+        settingSwitch = true
+        fastSwitch.isChecked = wanted && allowed
+        settingSwitch = false
+        widgetStatus.text = when {
+            !wanted -> "Every-minute updates are off. The widget updates about every 10 minutes, which uses the least battery."
+            allowed -> "The widget updates every minute. Turn the switch off to go back to about every 10 minutes."
+            else -> "The widget updates every minute while Solar Clock is your wallpaper, otherwise about every 10 minutes (an Android limit). Turn the switch on to allow alarms so it is every minute always."
+        }
+    }
+
+    private fun onFastToggled(checked: Boolean) {
+        prefs.edit().putBoolean(Prefs.K_WIDGET_FAST, checked).apply()
+        if (checked && !WidgetUpdater.exactAllowed(this)) {
+            requestExactAlarms()   // switch state is re-read in onResume after the user returns
+        } else {
+            WidgetUpdater.scheduleNext(this)
+            refreshWidgetStatus()
+        }
     }
 
     // ---------- UI helpers ----------

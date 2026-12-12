@@ -26,6 +26,8 @@ It is resizable; make it taller than wide to add the sunrise/sunset row. Tap it 
 
 Refresh rate: every minute while Solar Clock is your wallpaper (the wallpaper drives it), or every minute
 if you allow "Alarms & reminders" for the app. Otherwise Android 12+ limits it to about every 10 minutes.
+The "Update widget every minute" switch in the app turns minute updates on or off at any time
+(off = about every 10 minutes, even if the alarm permission is still granted).
 Nothing runs while the screen is off.
 
 ## Settings (in the app)

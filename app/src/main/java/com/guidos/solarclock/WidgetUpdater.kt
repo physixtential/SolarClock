@@ -17,6 +17,8 @@ import kotlin.math.sqrt
 /**
  * Renders the dial into every home screen widget and schedules the next refresh.
  *
+ * When the user turns "Update widget every minute" off, only the inexact alarm is used.
+ *
  * Refresh sources, best first:
  *  1. The live wallpaper calls onWallpaperTick() every minute while it is visible
  *     (the home screen is showing), so widgets stay minute-accurate when Solar Clock is the wallpaper.
@@ -44,6 +46,7 @@ object WidgetUpdater {
 
     /** Called by the wallpaper engine on each of its minute ticks. */
     fun onWallpaperTick(ctx: Context) {
+        if (!fastWanted(ctx)) return
         if (System.currentTimeMillis() - lastUpdate < 45_000L) return
         if (widgetIds(ctx).isEmpty()) return
         updateAll(ctx)
@@ -92,7 +95,14 @@ object WidgetUpdater {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
-    fun canUpdateEveryMinute(ctx: Context): Boolean {
+    /** The user's in-app choice (independent of the system permission). */
+    fun fastWanted(ctx: Context): Boolean = Prefs.get(ctx).getBoolean(Prefs.K_WIDGET_FAST, Prefs.DEF_WIDGET_FAST)
+
+    /** True when the app wants minute updates and Android allows exact alarms. */
+    fun everyMinute(ctx: Context): Boolean = fastWanted(ctx) && exactAllowed(ctx)
+
+    /** Whether Android allows this app to set exact alarms ("Alarms & reminders"). */
+    fun exactAllowed(ctx: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return false
         return am.canScheduleExactAlarms()
@@ -109,7 +119,7 @@ object WidgetUpdater {
         val now = System.currentTimeMillis()
         val next = now - now % 60_000L + 60_000L + 300L   // just after the next minute turns over
         try {
-            if (canUpdateEveryMinute(app)) am.setExact(AlarmManager.RTC, next, pi)
+            if (everyMinute(app)) am.setExact(AlarmManager.RTC, next, pi)
             else am.setWindow(AlarmManager.RTC, next, 60_000L, pi)
         } catch (e: SecurityException) {
             am.setWindow(AlarmManager.RTC, next, 60_000L, pi)

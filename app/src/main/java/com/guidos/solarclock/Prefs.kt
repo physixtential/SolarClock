@@ -22,6 +22,7 @@ object Prefs {
     const val K_FOOTER = "show_footer"
     const val K_SIZE = "dial_size"
     const val K_Y = "dial_y"
+    const val K_WIDGET_FAST = "widget_every_minute"
 
     const val DEF_NAME = "Roseburg, OR"
     const val DEF_LAT = 43.2165
@@ -30,6 +31,7 @@ object Prefs {
     const val DEF_FOOTER = true
     const val DEF_SIZE = 0.86f    // dial diameter as a fraction of screen width
     const val DEF_Y = 0.56f       // dial center as a fraction of screen height
+    const val DEF_WIDGET_FAST = true  // widget refresh every minute when possible
 
     fun get(ctx: Context): SharedPreferences = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
