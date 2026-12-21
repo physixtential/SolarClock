@@ -112,8 +112,6 @@ class SettingsActivity : Activity() {
 
         // Display
         col.addView(section("Display"))
-        col.addView(toggle("Show clock and date on the dial", Prefs.K_CLOCK, Prefs.DEF_CLOCK))
-        col.addView(label("Off is recommended on the lock screen, which already shows the time.", 13f, dim))
         col.addView(toggle("Show sunrise and sunset row", Prefs.K_FOOTER, Prefs.DEF_FOOTER))
         col.addView(seek("Dial size", Prefs.K_SIZE, 50, 100, (Prefs.DEF_SIZE * 100).roundToInt()))
         col.addView(seek("Dial height on screen", Prefs.K_Y, 35, 75, (Prefs.DEF_Y * 100).roundToInt()))

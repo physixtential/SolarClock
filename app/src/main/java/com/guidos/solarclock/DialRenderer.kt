@@ -11,7 +11,6 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.format.DateFormat
-import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
@@ -124,20 +123,6 @@ class DialRenderer(private val context: Context) {
         val cy = h * s.dialY
         val r = max(15f * u, s.dialSize * w / 2f - labelPad)
         drawDial(c, cx, cy, r, u, 1f, t, s)
-
-        // Optional clock and date (the lock screen usually draws its own)
-        if (s.showClock) {
-            val is24 = DateFormat.is24HourFormat(context)
-            val timeFmt = SimpleDateFormat(if (is24) "H:mm" else "h:mm", Locale.getDefault())
-            text.typeface = thin
-            text.textSize = 18f * u
-            text.color = ink
-            c.drawText(timeFmt.format(Date(t)), cx, h * 0.15f, text)
-            text.typeface = light
-            text.textSize = 4.2f * u
-            text.color = dim
-            c.drawText(SimpleDateFormat("EEEE, MMMM d", Locale.getDefault()).format(Date(t)), cx, h * 0.15f + 6.5f * u, text)
-        }
 
         if (s.showFooter) drawFooter(c, w, min(cy + r + labelPad + 7f * u, h - 10f * u), u, t, s)
     }

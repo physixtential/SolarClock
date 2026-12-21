@@ -32,7 +32,6 @@ Nothing runs while the screen is off.
 
 ## Settings (in the app)
 - Location: typed coordinates or "Use my location". Default Roseburg, OR (43.2165, -123.3417).
-- Show clock and date on the dial: off by default, since the lock screen draws its own clock.
 - Show sunrise and sunset row: on by default.
 - Dial size (recommended 86% of screen width) and dial height (recommended 56% down the screen).
 - "Play one day" runs a 24 hour time-lapse in the preview (one minute per day).
