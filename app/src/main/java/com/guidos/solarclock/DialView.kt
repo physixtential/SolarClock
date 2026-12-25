@@ -8,9 +8,12 @@ import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
+import java.util.Calendar
 
-/** In-app preview shaped like the phone screen, with a one-day time-lapse (24 h in 60 s). */
+/** In-app preview shaped like the phone screen. Plays a day in 60 s, or a year in 36 s at today's clock time. */
 class DialView(context: Context) : View(context) {
+    enum class Run { DAY, YEAR }
+
     private val renderer = DialRenderer(context)
     private val aspect: Float = resources.displayMetrics.let { it.heightPixels.toFloat() / it.widthPixels }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -21,15 +24,17 @@ class DialView(context: Context) : View(context) {
     private val clip = Path()
     private val box = RectF()
 
-    var playing = false
+    var playing: Run? = null
         private set
     var onPlayEnd: (() -> Unit)? = null
-    private var playBase = 0L
+    /** Shows this many days from today, at the present clock time. */
+    var shiftDays = 0
+        set(v) { field = v; invalidate() }
     private var playStart = 0L
 
     private val secondTick = object : Runnable {
         override fun run() {
-            if (!playing) invalidate()
+            if (playing == null) invalidate()
             postDelayed(this, 1000L)
         }
     }
@@ -49,30 +54,37 @@ class DialView(context: Context) : View(context) {
         setMeasuredDimension(w, (w * aspect).toInt())
     }
 
-    fun play() {
-        playing = true
-        playBase = System.currentTimeMillis()
+    fun play(run: Run) {
+        playing = run
         playStart = SystemClock.uptimeMillis()
         postInvalidateOnAnimation()
     }
 
     fun stop() {
-        playing = false
+        playing = null
         invalidate()
         onPlayEnd?.invoke()
     }
 
+    /** Now, moved by whole days on the calendar so a clock change doesn't shift the hour. */
+    fun moment(extraDays: Int = 0): Long = Calendar.getInstance(SkyText.zone(Prefs.load(context)))
+        .apply { add(Calendar.DAY_OF_YEAR, shiftDays + extraDays) }.timeInMillis
+
     override fun onDraw(canvas: Canvas) {
-        var t = System.currentTimeMillis()
-        if (playing) {
-            val sim = (SystemClock.uptimeMillis() - playStart) * 1440L
-            if (sim >= 86_400_000L) {
-                playing = false
+        val s = Prefs.load(context)
+        val gone = SystemClock.uptimeMillis() - playStart
+        var t = moment()
+        when (playing) {
+            Run.DAY -> t += gone * 1440L
+            Run.YEAR -> t = moment((gone / 100L).toInt())
+            null -> {}
+        }
+        if (playing != null) {
+            if (gone >= (if (playing == Run.DAY) 60_000L else 36_500L)) {
+                playing = null
+                t = moment()
                 onPlayEnd?.invoke()
-            } else {
-                t = playBase + sim
-                postInvalidateOnAnimation()
-            }
+            } else postInvalidateOnAnimation()
         }
         val w = width.toFloat()
         val h = height.toFloat()
@@ -82,8 +94,9 @@ class DialView(context: Context) : View(context) {
         clip.addRoundRect(box, corner, corner, Path.Direction.CW)
         canvas.save()
         canvas.clipPath(clip)
-        renderer.draw(canvas, w, h, t, Prefs.load(context))
+        renderer.draw(canvas, w, h, t, s)
         canvas.restore()
         canvas.drawRoundRect(box, corner, corner, border)
+        if (playing == null) contentDescription = renderer.describe(t, s)
     }
 }

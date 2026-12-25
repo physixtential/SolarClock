@@ -2,7 +2,8 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -16,18 +17,25 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Check the web page's astronomy
+        run: node tools/check_web.js
+      - name: Test
+        run: chmod +x gradlew && ./gradlew testDebugUnitTest
       - name: Build
-        run: chmod +x gradlew && ./gradlew assembleDebug
+        run: ./gradlew assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk SolarClock.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SolarClock-apk-and-pictures
+          path: |
+            SolarClock.apk
+            app/build/renders/*.png
       - name: Publish APK to the "latest" release
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk SolarClock.apk
           gh release view latest >/dev/null 2>&1 || gh release create latest --title "Latest build" --notes "Debug build from the newest commit on main."
           gh release upload latest SolarClock.apk --clobber
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SolarClock-apk
-          path: SolarClock.apk

@@ -11,8 +11,8 @@ android {
         applicationId = "com.guidos.solarclock"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
 
     // Fixed debug key so builds from Android Studio and GitHub Actions install over each other.
@@ -39,4 +39,19 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            it.testLogging { showStandardStreams = true; events("failed") }
+        }
+    }
+}
+
+// Tests only: the app itself still uses no libraries.
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.test:core:1.6.1")
 }
