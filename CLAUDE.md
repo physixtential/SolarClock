@@ -27,3 +27,9 @@ install. Pushes to other branches build and test without publishing.
 
 The web page is a private artifact, slug `1dca752b-8815-487e-895e-51c43f20c6be`: update that
 one (files `index.html` and `solar.js`), don't create another.
+
+## Wrapping up
+
+When the owner says "wrap up", and at the end of a longer stretch of work: bring `STATUS.md` up to date, commit and push to a branch.
+Then update this project's record in the owner's private Claude artifact "Project hub", document `projects/solar-clock`: `next`, `state`,
+`updated` (the date) and one line in `log`. Say so if you cannot reach it.
