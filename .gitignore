@@ -8,3 +8,5 @@ app/build/
 build/
 captures/
 local.properties
+device-pictures/
+device.log
