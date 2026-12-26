@@ -34,6 +34,8 @@ Every push to `main` rebuilds it.
 Then open Solar Clock, tap "Set as wallpaper", and choose "Home and lock screens". Some
 phones, including many Samsung models, only allow live wallpapers on the home screen.
 
+![On an Android 14 phone: as the wallpaper, as two widgets, and the year in the app](docs/phone.png)
+
 ## Widgets
 
 Long-press the home screen, tap Widgets, find Solar Clock, or add them from the app.
