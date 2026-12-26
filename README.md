@@ -34,6 +34,9 @@ Every push to `main` rebuilds it.
 Then open Solar Clock, tap "Set as wallpaper", and choose "Home and lock screens". Some
 phones, including many Samsung models, only allow live wallpapers on the home screen.
 
+If the icons at the bottom of your home screen cover the row of times, as on the left below,
+set "Dial height on screen" to about 51.
+
 ![On an Android 14 phone: as the wallpaper, as two widgets, and the year in the app](docs/phone.png)
 
 ## Widgets
