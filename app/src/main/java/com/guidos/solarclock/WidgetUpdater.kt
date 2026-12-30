@@ -29,13 +29,16 @@ import kotlin.math.sqrt
 object WidgetUpdater {
     const val ACTION_TICK = "com.guidos.solarclock.WIDGET_TICK"
     private const val MAX_PIXELS = 420_000f   // keeps the RemoteViews bitmap well under binder limits
+    private const val SMALL_DP = 170          // below this the smaller lines of words can't be read
     private var renderer: DialRenderer? = null
     private var lastUpdate = 0L
 
     private fun renderer(app: Context): DialRenderer = renderer ?: DialRenderer(app).also { renderer = it }
 
-    fun widgetIds(ctx: Context): IntArray =
-        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, SolarWidgetProvider::class.java))
+    private fun ids(ctx: Context, kind: Class<*>): IntArray =
+        AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, kind))
+
+    fun widgetIds(ctx: Context): IntArray = ids(ctx, SolarWidgetProvider::class.java) + ids(ctx, StripWidgetProvider::class.java)
 
     fun updateAll(ctx: Context) {
         val app = ctx.applicationContext
@@ -64,17 +67,29 @@ object WidgetUpdater {
         val wPx = wDp * d
         val hPx = hDp * d
         val scale = if (wPx * hPx > MAX_PIXELS) sqrt(MAX_PIXELS / (wPx * hPx)) else 1f
-        push(app, mgr, id, (wPx * scale).toInt(), (hPx * scale).toInt(), 0)
+        val look = when {
+            id in ids(app, StripWidgetProvider::class.java) -> Look.STRIP
+            minOf(wDp, hDp) < SMALL_DP -> Look.SMALL
+            else -> Look.DIAL
+        }
+        push(app, mgr, id, look, (wPx * scale).toInt(), (hPx * scale).toInt(), 0)
     }
 
-    private fun push(app: Context, mgr: AppWidgetManager, id: Int, w: Int, h: Int, attempt: Int) {
+    private enum class Look { DIAL, SMALL, STRIP }
+
+    private fun push(app: Context, mgr: AppWidgetManager, id: Int, look: Look, w: Int, h: Int, attempt: Int) {
         val bw = max(1, w)
         val bh = max(1, h)
         val bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-        renderer(app).drawWidget(Canvas(bmp), bw.toFloat(), bh.toFloat(), System.currentTimeMillis(), Prefs.load(app))
+        val now = System.currentTimeMillis()
+        val s = Prefs.load(app)
+        val r = renderer(app)
+        if (look == Look.STRIP) r.drawStrip(Canvas(bmp), bw.toFloat(), bh.toFloat(), now, s)
+        else r.drawWidget(Canvas(bmp), bw.toFloat(), bh.toFloat(), now, s, look == Look.SMALL)
 
         val views = RemoteViews(app.packageName, R.layout.widget_solar)
         views.setImageViewBitmap(R.id.dial, bmp)
+        views.setContentDescription(R.id.dial, r.describe(now, s))
         val open = PendingIntent.getActivity(
             app, 0,
             Intent(app, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -85,7 +100,7 @@ object WidgetUpdater {
             mgr.updateAppWidget(id, views)
         } catch (e: Exception) {
             // Bitmap too large for this launcher: retry smaller
-            if (attempt < 2) push(app, mgr, id, bw * 7 / 10, bh * 7 / 10, attempt + 1)
+            if (attempt < 2) push(app, mgr, id, look, bw * 7 / 10, bh * 7 / 10, attempt + 1)
         }
     }
 
@@ -124,10 +139,5 @@ object WidgetUpdater {
         } catch (e: SecurityException) {
             am.setWindow(AlarmManager.RTC, next, 60_000L, pi)
         }
-    }
-
-    fun cancel(ctx: Context) {
-        val app = ctx.applicationContext
-        app.getSystemService(AlarmManager::class.java)?.cancel(tickIntent(app))
     }
 }

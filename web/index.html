@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Solar clock</title>
+<meta name="claude:search" content="A live 24-hour solar clock. The sun travels round a dial so it sits at the top at true solar noon and at the bottom at solar midnight, with the moon, its phase and its rise and set on an inner track. Below it: the day's times (sunrise, golden hour, twilight, moonrise) for any date, and a chart of daylight through the whole year.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@200;300;400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f2efe8;--dim:#a9a69f;--line:#2b2a28;--sun:#ffd58a;--low:#ff9a6a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:var(--ink);font:300 17px/1.45 Jost,system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+h2{font-weight:300;font-size:28px;line-height:1.15;margin:0}
+p{margin:0}
+button,select,input{font:inherit;color:var(--ink)}
+button,select{min-height:44px;border:1px solid #45423d;border-radius:22px;background:#141414;padding:0 18px;cursor:pointer}
+button:hover{border-color:#8b857a}
+input{width:100%;min-height:44px;background:#000;border:1px solid #45423d;border-radius:10px;padding:0 12px}
+:focus-visible{outline:2px solid var(--sun);outline-offset:3px}
+.dim{color:var(--dim)}
+.face{height:100dvh;min-height:520px;display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 10px);position:relative;user-select:none;-webkit-user-select:none}
+.face header{text-align:center;transition:opacity .5s}
+.face header.off{opacity:0}
+#time{font-weight:200;font-size:clamp(54px,18vw,92px);line-height:1;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+#date{margin-top:4px;color:var(--dim)}
+.wrap{flex:1;position:relative;min-height:0}
+#dial{position:absolute;inset:0;width:100%;height:100%;display:block}
+#back{position:absolute;left:50%;top:0;transform:translateX(-50%);z-index:1;white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center;margin:0}
+.facts dt{font-size:14px;color:var(--dim)}.facts dd{margin:0;font-size:17px;font-variant-numeric:tabular-nums}
+.tools{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tools button{padding:0 14px;font-size:16px}
+.tools{transition:opacity 1s}.still .tools:not(:focus-within){opacity:.3}
+.more{max-width:640px;margin:0 auto;padding:28px 18px 64px;display:grid;gap:52px}
+.head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.steps{display:flex;gap:8px}.steps button{padding:0;width:44px;font-size:20px;line-height:1}
+#pick{width:auto;border-radius:22px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;vertical-align:top;padding:8px 0;border-bottom:1px solid var(--line);font-weight:300}
+th{width:42%;padding-right:12px;color:var(--dim)}
+#year{display:block;width:100%;aspect-ratio:1.55;touch-action:pan-y;cursor:crosshair}
+.read{min-height:3em;font-variant-numeric:tabular-nums;margin-bottom:6px}
+.read b{font-weight:400}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .all{grid-column:1/-1}
+.form label{display:grid;gap:4px;font-size:15px;color:var(--dim)}
+.form select{width:100%;border-radius:10px;padding:0 10px}
+@media (min-width:900px){
+  body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .face{position:sticky;top:0}
+  .more{padding:48px 40px 80px 16px;margin:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="face" aria-label="Solar clock">
+  <header id="hdr"><div id="time"></div><div id="date"></div></header>
+  <div class="wrap"><canvas id="dial" role="img"></canvas><button id="back" type="button" hidden></button></div>
+  <dl class="facts"><div><dt>Sunrise</dt><dd id="rise"></dd></div><div><dt>Solar noon</dt><dd id="noon"></dd></div><div><dt>Sunset</dt><dd id="set"></dd></div><div><dt>Daylight</dt><dd id="len"></dd></div></dl>
+  <div class="tools"><button id="pday" type="button">Play a day</button><button id="pyear" type="button">Play a year</button><button id="hide" type="button">Hide clock</button></div>
+</main>
+<div class="more">
+  <section>
+    <div class="head"><h2 id="dayname">Today</h2><div class="steps"><button id="prev" type="button" aria-label="Day before">‹</button><input id="pick" type="date" aria-label="Pick a date"><button id="next" type="button" aria-label="Day after">›</button></div></div>
+    <table><tbody id="rows"></tbody></table>
+  </section>
+  <section>
+    <h2 style="margin-bottom:10px">The year at <span id="where"></span></h2>
+    <p class="read" id="read" aria-live="polite"></p>
+    <canvas id="year" tabindex="0" role="slider" aria-label="Moment of the year. Arrow keys move by a day or half an hour."></canvas>
+    <p class="dim" style="margin-top:8px">Each column is a day, with midnight at the top and bottom. Orange is golden hour, black is a dark sky, and the steps are clock changes. Touch any moment and the dial goes there.</p>
+  </section>
+  <section>
+    <h2 style="margin-bottom:12px">Place</h2>
+    <form class="form" id="form">
+      <label class="all">Go to<select id="city"></select></label>
+      <label class="all">Name<input id="iname" autocomplete="off"></label>
+      <label>Latitude, north +<input id="ilat" inputmode="text"></label>
+      <label>Longitude, east +<input id="ilon" inputmode="text"></label>
+      <label class="all">Time zone, empty for this device's<input id="izone" list="zones" autocomplete="off"></label>
+      <datalist id="zones"></datalist>
+      <div class="all" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button type="submit">Save place</button><span id="said" class="dim" role="status"></span></div>
+    </form>
+  </section>
+  <p class="dim">You can also drag the sun round the dial. Times come from the sun's and moon's orbits and agree with a professional astronomy library to a few seconds for the sun and 20 seconds for the moon. Hills and weather are not included.</p>
+</div>
+<script src="solar.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), { RAD, DAY, LEVEL } = Solar, TAU = 2 * Math.PI;
+const PLACES = [['Roseburg, OR',43.2165,-123.3417,'America/Los_Angeles'],['Los Angeles',34.0522,-118.2437,'America/Los_Angeles'],['Vancouver',49.2827,-123.1207,'America/Vancouver'],['Anchorage',61.2181,-149.9003,'America/Anchorage'],['Honolulu',21.3069,-157.8583,'Pacific/Honolulu'],['Denver',39.7392,-104.9903,'America/Denver'],['Chicago',41.8781,-87.6298,'America/Chicago'],['New York',40.7128,-74.006,'America/New_York'],['Quito',-0.1807,-78.4678,'America/Guayaquil'],['Buenos Aires',-34.6037,-58.3816,'America/Argentina/Buenos_Aires'],['Reykjavik',64.1466,-21.9426,'Atlantic/Reykjavik'],['London',51.5074,-0.1278,'Europe/London'],['Paris',48.8566,2.3522,'Europe/Paris'],['Tromsø',69.6492,18.9553,'Europe/Oslo'],['Cape Town',-33.9249,18.4241,'Africa/Johannesburg'],['Nairobi',-1.2921,36.8219,'Africa/Nairobi'],['Dubai',25.2048,55.2708,'Asia/Dubai'],['Mumbai',19.076,72.8777,'Asia/Kolkata'],['Singapore',1.3521,103.8198,'Asia/Singapore'],['Tokyo',35.6762,139.6503,'Asia/Tokyo'],['Sydney',-33.8688,151.2093,'Australia/Sydney'],['Wellington',-41.2866,174.7756,'Pacific/Auckland']];
+const asPlace = p => ({ name: p[0], lat: p[1], lon: p[2], zone: p[3] });
+const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+let loc = asPlace(PLACES[0]); { const s = keep('solarLoc'); if (s && isFinite(s.lat) && isFinite(s.lon)) loc = { zone: '', ...s }; }
+let clockOn = keep('solarClock') !== 0;
+
+/* ---------- clock time at the place ---------- */
+let fTime, fHM, fDate, fLong, fParts;
+function formats() {
+  const z = loc.zone ? { timeZone: loc.zone } : {};
+  fTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', ...z }); fHM = fTime;
+  fDate = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', ...z });
+  fLong = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', ...z });
+  fParts = new Intl.DateTimeFormat('en-US', { hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', ...z });
+}
+function clock(ms) { const o = {}; for (const p of fParts.formatToParts(ms)) if (p.type !== 'literal') o[p.type] = +p.value; return o; }
+const offset = ms => { const c = clock(ms); return Date.UTC(c.year, c.month - 1, c.day, c.hour, c.minute, c.second) - Math.floor(ms / 1000) * 1000; };
+function fromClock(y, m, d, h, min) { const u = Date.UTC(y, m - 1, d, h, min); let t = u - offset(u); return u - offset(t); }
+const hm = ms => ms == null ? 'none' : fHM.format(Math.round(ms / 60000) * 60000);
+const length = ms => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
+const wait = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : length(m * 60000); };
+
+/* ---------- which moment is shown ---------- */
+let chosen = null, play = null;         // a moment picked by hand, or a running time-lapse
+const now = () => play ? play.at : chosen ?? Date.now();
+let kept = {};                          // the last day and moon times, so a redraw doesn't search again
+function dayAt(t) {
+  if (!(kept.day && kept.loc === loc && t >= kept.day.start && t < kept.day.end)) kept = { loc, day: Solar.day(t, loc.lat, loc.lon) };
+  return kept.day;
+}
+const nextDay = t => { const d = dayAt(t); return kept.next ??= Solar.day(d.noon + DAY, loc.lat, loc.lon); };
+let moonKept = {};
+function moonTimes(t) {
+  if (moonKept.loc !== loc || t < moonKept.from || t >= moonKept.until) { const m = Solar.moonNext(t, loc.lat, loc.lon); moonKept = { loc, from: t, until: Math.min(m.rise ?? t + DAY / 4, m.set ?? t + DAY / 4), m }; }
+  return moonKept.m;
+}
+function countdown(t) {
+  const a = dayAt(t), b = nextDay(t), rise = [a.rise, b.rise].find(x => x != null && x > t), set = [a.set, b.set].find(x => x != null && x > t);
+  if (rise == null && set == null) return a.noonAlt > LEVEL.horizon ? 'the sun stays up today' : 'the sun stays down today';
+  return rise == null || (set != null && set < rise) ? `sunset in ${wait(set - t)}` : `sunrise in ${wait(rise - t)}`;
+}
+
+/* ---------- colors ---------- */
+const STOPS = [[-90,5,7,16],[-18,9,13,32],[-12,22,26,68],[-6,66,48,118],[-2,178,84,96],[0,240,140,78],[4,250,188,110],[12,160,200,236],[35,104,170,246],[90,84,150,246]];
+function sky(a) { let i = 1; while (i < STOPS.length - 1 && a > STOPS[i][0]) i++; const p = STOPS[i - 1], q = STOPS[i], t = Math.min(1, Math.max(0, (a - p[0]) / (q[0] - p[0]))); return [1, 2, 3].map(k => Math.round(p[k] + (q[k] - p[k]) * t)); }
+const rgba = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+/* ---------- the dial, drawn like the Android app draws it ---------- */
+const cv = $('dial'), g = cv.getContext('2d'); let W = 0, H = 0, dpr = 1, geo = null;
+function fit(c, x) { dpr = Math.min(devicePixelRatio || 1, 3); const w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } x.setTransform(dpr, 0, 0, dpr, 0, 0); return [w, h]; }
+const at = (cx, cy, r, th) => [cx + r * Math.sin(th), cy - r * Math.cos(th)];
+function stroke(color, width, f, dash) { g.strokeStyle = color; g.lineWidth = width; g.setLineDash(dash || []); g.beginPath(); f(); g.stroke(); g.setLineDash([]); }
+const seg = (a, b) => { g.moveTo(...a); g.lineTo(...b); };
+const arc = (cx, cy, r, a, b) => g.arc(cx, cy, r, a - Math.PI / 2, b - Math.PI / 2);
+function say(s, x, y, size, color, weight = 300, room = 0) { g.font = `${weight} ${size}px Jost,system-ui`; if (room) { const w = g.measureText(s).width; if (w > room) g.font = `${weight} ${size * room / w}px Jost,system-ui`; } g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color; g.fillText(s, x, y); }
+
+function drawDial() {
+  [W, H] = fit(cv, g); g.clearRect(0, 0, W, H); if (W < 60 || H < 60) return;
+  const t = now(), phi = loc.lat * RAD, sun = Solar.sun(t, loc.lon), moon = Solar.moon(t, loc.lon), sunAlt = Solar.altitude(sun.ha, sun.dec, phi) / RAD, up = sunAlt > LEVEL.horizon;
+  const cx = W / 2, cy = H / 2, R = Math.max(40, Math.min(W, H) / 2 - Math.max(26, Math.min(W, H) * 0.075)), th = Math.max(7, R * 0.075), u = R / 41;
+  geo = { cx, cy, R };
+  const sc = sky(sunAlt), wash = g.createLinearGradient(0, cy - R, 0, cy + R); wash.addColorStop(0, rgba(sc, sunAlt > 0 ? .3 : .22)); wash.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = wash; g.beginPath(); g.arc(cx, cy, R - th / 2, 0, TAU); g.fill();
+
+  const ring = g.createConicGradient(-Math.PI / 2, cx, cy); for (let i = 0; i <= 180; i++) ring.addColorStop(i / 180, rgba(sky(Solar.altitude(i * 2 * RAD, sun.dec, phi) / RAD)));
+  stroke(ring, th, () => g.arc(cx, cy, R, 0, TAU));
+
+  stroke('rgba(255,255,255,.18)', 1, () => { seg([cx, cy - R + th / 2], [cx, cy - R * .62]); seg([cx, cy + R - th / 2], [cx, cy + R * .62]); }, [3, 5]);
+  g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); const ty = cy - R + th / 2 + u * .8; g.moveTo(cx, ty); g.lineTo(cx - 1.3 * u, ty + 2 * u); g.lineTo(cx + 1.3 * u, ty + 2 * u); g.fill();
+
+  // How far sunrise and sunset travel between the solstices, with a dot at today's
+  const hz = LEVEL.horizon * RAD, h0 = Solar.hourAngleAt(hz, sun.dec, phi), tilt = Solar.obliquity(t), ri = R - th / 2, rr = ri - 1.1 * u;
+  const reach = dec => Solar.hourAngleAt(hz, dec, phi) ?? (Solar.altitude(0, dec, phi) > hz ? Math.PI : 0), ends = [reach(-tilt), reach(tilt)].sort((a, b) => a - b);
+  stroke('rgba(255,210,150,.37)', 1, () => { for (const s of [1, -1]) { const [a, b] = s > 0 ? ends : [-ends[1], -ends[0]]; g.moveTo(...at(cx, cy, rr, a)); arc(cx, cy, rr, a, b); for (const e of [a, b]) seg(at(cx, cy, rr - .7 * u, e), at(cx, cy, rr + .7 * u, e)); } });
+
+  // Dashed horizon, stopping short of the words in the middle
+  const rows = { label: -.18, time: 0, next: .195, diff: .32, sky: .415 };
+  if (h0 != null) {
+    const x = ri * Math.sin(h0), y = cy - ri * Math.cos(h0), hidden = y > cy - .24 * R && y < cy + .475 * R, gap = hidden ? R * .66 : 0, size = Math.max(12, R * .055);
+    if (x > gap) stroke('rgba(255,210,150,.35)', 1, () => { seg([cx - x, y], [cx - gap, y]); seg([cx + x, y], [cx + gap, y]); }, [6, 6]);
+    if (!hidden && x > size * 3) { const above = y - size * .8; say('horizon', cx, above > cy - .24 * R - size && above < cy + .475 * R + size * .6 ? y + size * .85 : above, size, 'rgba(255,210,150,.6)'); }
+    g.fillStyle = 'rgb(255,210,150)'; for (const s of [1, -1]) { g.beginPath(); g.arc(...at(cx, cy, rr, s * h0), Math.max(1.6, .65 * u), 0, TAU); g.fill(); }
+  }
+
+  // Clock hours, placed where the sun is at that time
+  const c = clock(t), hsize = Math.max(12, R * .06);
+  for (let h = 0; h < 24; h++) {
+    const ha = Solar.sun(fromClock(c.year, c.month, c.day, h, 0), loc.lon).ha, major = h % 3 === 0;
+    stroke(major ? 'rgba(255,255,255,.6)' : 'rgba(255,255,255,.28)', 1, () => seg(at(cx, cy, R + th / 2 + 2, ha), at(cx, cy, R + th / 2 + (major ? 9 : 5), ha)));
+    if (major) say(String(h), ...at(cx, cy, R + th / 2 + 9 + hsize * .75, ha), hsize, 'rgba(242,239,232,.65)');
+  }
+
+  // Moon's track, brighter over the time it is up
+  const mr = R * .8, moonUp = Solar.moonHeight(moon, phi) > 0, face = Solar.moonFace(sun, moon, phi), mt = play && play.kind === 'year' ? null : moonTimes(t);
+  stroke('rgba(255,255,255,.07)', 1, () => g.arc(cx, cy, mr, 0, TAU));
+  if (mt) {
+    const ang = ms => moon.ha + (ms - t) / DAY * TAU * .966, bright = 'rgba(236,230,214,.3)';
+    let a = null, b = null, tick = [];
+    if (moonUp) { a = moon.ha; b = mt.set == null ? a + TAU - 1e-6 : ang(mt.set); if (mt.set != null) tick = [b]; }
+    else if (mt.rise != null) { a = ang(mt.rise); b = ang(mt.set != null && mt.set > mt.rise ? mt.set : mt.rise + DAY / 2); tick = [a, b]; }
+    if (a != null) stroke(bright, 1, () => { arc(cx, cy, mr, a, Math.min(b, a + TAU - 1e-6)); for (const e of tick) seg(at(cx, cy, mr - u, e), at(cx, cy, mr + u, e)); });
+  }
+  const [mx, my] = at(cx, cy, mr, moon.ha), q = Math.max(6, R * .05), k = 1 - 2 * face.lit;
+  g.save(); g.globalAlpha = moonUp ? 1 : .35; g.translate(mx, my); g.rotate(face.tilt);
+  g.fillStyle = '#1b1f2b'; g.beginPath(); g.arc(0, 0, q, 0, TAU); g.fill();
+  g.fillStyle = '#ece6d6'; g.beginPath(); g.arc(0, 0, q, -Math.PI / 2, Math.PI / 2); g.ellipse(0, 0, Math.max(.01, q * Math.abs(k)), q, 0, Math.PI / 2, -Math.PI / 2, k > 0); g.fill(); g.restore();
+
+  // Sun: solid when up, hollow when below the horizon
+  const [sx, sy] = at(cx, cy, R, sun.ha), gr = R * (up ? .42 : .25), glow = g.createRadialGradient(sx, sy, 0, sx, sy, gr), sr = Math.max(7, R * .06);
+  glow.addColorStop(0, up ? `rgba(255,214,140,${.45 + .4 * Math.max(0, Math.sin(sunAlt * RAD))})` : 'rgba(255,120,80,.2)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = glow; g.beginPath(); g.arc(sx, sy, gr, 0, TAU); g.fill();
+  g.beginPath(); g.arc(sx, sy, sr, 0, TAU);
+  if (up) { const f = g.createRadialGradient(sx, sy, 0, sx, sy, sr); f.addColorStop(0, '#fffaf0'); f.addColorStop(1, '#ffc66b'); g.fillStyle = f; g.fill(); } else { g.fillStyle = '#000'; g.fill(); g.strokeStyle = '#ff9a6a'; g.lineWidth = 2; g.stroke(); }
+
+  // Words in the middle
+  const solar = (sun.ha / TAU * 24 + 36) % 24, sm = Math.floor(solar * 60 + 1e-9) % 1440, civ = c.hour * 60 + c.minute + c.second / 60; let diff = Math.round(solar * 60 - civ); if (diff > 720) diff -= 1440; if (diff < -720) diff += 1440;
+  const az = (Solar.azimuth(sun.ha, sun.dec, phi) / RAD + 540) % 360, accent = up ? '#ffd58a' : '#ff9a6a', their = offset(t) === -new Date(t).getTimezoneOffset() * 60000 ? 'your clock' : 'the clock there', room = R * 1.36;
+  say('solar time', cx, cy + rows.label * R, Math.max(13, R * .065), 'rgba(242,239,232,.62)');
+  say(`${String(Math.floor(sm / 60)).padStart(2, '0')}:${String(sm % 60).padStart(2, '0')}`, cx, cy, Math.max(30, R * .25), '#f2efe8', 200);
+  const line = countdown(t); say(line, cx, cy + rows.next * R, Math.max(14, R * .085), accent, 300, room);
+  say(diff === 0 ? `matches ${their}` : `${Math.abs(diff)} min ${diff < 0 ? 'behind' : 'ahead of'} ${their}`, cx, cy + rows.diff * R, Math.max(12.5, R * .06), 'rgba(242,239,232,.62)', 300, room);
+  say(`sun ${sunAlt >= 0 ? '+' : '−'}${Math.abs(sunAlt).toFixed(1)}°  ·  az ${az.toFixed(0)}°  ·  moon ${Math.round(face.lit * 100)}%`, cx, cy + rows.sky * R, Math.max(12.5, R * .06), accent, 300, room);
+  cv.setAttribute('aria-label', `Solar time ${Math.floor(sm / 60)}:${String(sm % 60).padStart(2, '0')}, ${line}, sun ${sunAlt.toFixed(0)} degrees, ${Solar.phaseName(t).toLowerCase()}`);
+}
+
+/* ---------- words outside the dial ---------- */
+function drawFace() {
+  const t = now(), d = dayAt(t);
+  $('time').textContent = fTime.format(t).replace(/\s?[AP]M$/i, ''); $('date').textContent = fDate.format(t);
+  $('rise').textContent = hm(d.rise); $('noon').textContent = hm(d.noon); $('set').textContent = hm(d.set); $('len').textContent = length(d.daylight);
+  $('back').hidden = chosen == null && !play; if (chosen != null || play) $('back').textContent = `${fLong.format(t)}, ${hm(t)}: back to now`;
+  drawDial();
+}
+let tableKey = '';
+function drawTable() {
+  const t = now(), d = dayAt(t), c = clock(t), key = [d.start, loc.lat, loc.lon, loc.zone, Math.floor(t / 3600000)].join(); if (key === tableKey) return; tableKey = key;
+  const n = clock(Date.now()), today = c.year === n.year && c.month === n.month && c.day === n.day;
+  $('dayname').textContent = today ? 'Today' : fDate.format(t); $('pick').value = `${c.year}-${String(c.month).padStart(2, '0')}-${String(c.day).padStart(2, '0')}`;
+  const before = Solar.day(d.noon - DAY, loc.lat, loc.lon), after = nextDay(t), s = Math.round((d.daylight - before.daylight) / 1000), size = Math.abs(s) >= 60 ? `${Math.floor(Math.abs(s) / 60)}m ${String(Math.abs(s) % 60).padStart(2, '0')}s` : `${Math.abs(s)}s`;
+  const span = (a, b, none) => a == null && b == null ? none : a == null ? `until ${hm(b)}` : b == null ? `from ${hm(a)}` : `${hm(a)} to ${hm(b)}`, rows = [];
+  rows.push(['Sun up', span(d.rise, d.set, d.noonAlt > LEVEL.horizon ? 'up all day' : 'down all day')]);
+  rows.push(['Daylight', `${length(d.daylight)}, ${Math.abs(s) < 5 ? 'same as the day before' : `${size} ${s > 0 ? 'longer' : 'shorter'} than the day before`}`]);
+  rows.push(['Sun highest', `${hm(d.noon)}, ${Math.round(d.noonAlt)}° up`]);
+  if (d.noonAlt > LEVEL.goldenLow) {
+    if (d.noonAlt < LEVEL.goldenHigh) rows.push(['Golden hour', span(d.up.goldenLow, d.down.goldenLow, 'all day')]);
+    else rows.push(['Morning golden hour', span(d.up.goldenLow, d.up.goldenHigh, 'none')], ['Evening golden hour', span(d.down.goldenHigh, d.down.goldenLow, 'none')]);
+  }
+  rows.push(['First and last light', span(d.up.civil, d.down.civil, d.noonAlt > LEVEL.civil ? 'light all night' : 'none')]);
+  rows.push(['Dark sky that night', d.down.astro != null && after.up.astro != null ? span(d.down.astro, after.up.astro) : d.noonAlt < LEVEL.astro ? 'all day' : 'never fully dark']);
+  const sun = Solar.sun(t, loc.lon), moon = Solar.moon(t, loc.lon), phi = loc.lat * RAD, mt = Solar.moonNext(d.noon, loc.lat, loc.lon), pair = [['rises', mt.rise], ['sets', mt.set]].filter(x => x[1] != null).sort((a, b) => a[1] - b[1]).map(x => `${x[0]} ${hm(x[1])}`);
+  rows.push(['Moon', `${Solar.phaseName(t).toLowerCase()}, ${Math.round(Solar.moonFace(sun, moon, phi).lit * 100)}% lit`]);
+  rows.push(['Moonrise and set', pair.join(', ') || (Solar.moonHeight(moon, phi) > 0 ? 'stays up' : 'stays down')]);
+  const ph = Solar.phases(t, 4), se = Solar.season(t);
+  rows.push(['Next full moon', fLong.format(ph.find(p => p.name === 'Full moon').ms)], ['Next new moon', fLong.format(ph.find(p => p.name === 'New moon').ms)], [`Next ${se.name.split(' ')[1]}`, `${fLong.format(se.ms)} (${se.name.split(' ')[0]})`]);
+  $('rows').replaceChildren(...rows.map(r => { const tr = document.createElement('tr'), a = document.createElement('th'), b = document.createElement('td'); a.scope = 'row'; a.textContent = r[0]; b.textContent = r[1]; tr.append(a, b); return tr; }));
+}
+
+/* ---------- the year ---------- */
+const yc = $('year'), y2 = yc.getContext('2d'), ROWS = 144; let map = null, mapKey = '', box = null;
+const daysIn = y => (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) / DAY, dayOf = c => (Date.UTC(c.year, c.month - 1, c.day) - Date.UTC(c.year, 0, 1)) / DAY;
+function yearMap(year) {
+  const key = [year, loc.lat, loc.lon, loc.zone].join(); if (key === mapKey) return map; mapKey = key;
+  const n = daysIn(year); map = document.createElement('canvas'); map.width = n; map.height = ROWS; const x = map.getContext('2d'), im = x.createImageData(n, ROWS), phi = loc.lat * RAD;
+  for (let d = 0; d < n; d++) {
+    const s = Solar.sun(fromClock(year, 1, 1 + d, 12, 0), loc.lon);
+    for (let r = 0; r < ROWS; r++) { const c = sky(Solar.altitude(s.ha + ((r + .5) / ROWS - .5) * TAU, s.dec, phi) / RAD), i = 4 * (r * n + d); im.data[i] = c[0]; im.data[i + 1] = c[1]; im.data[i + 2] = c[2]; im.data[i + 3] = 255; }
+  }
+  x.putImageData(im, 0, 0); return map;
+}
+function drawYear() {
+  const [w, h] = fit(yc, y2); if (w < 60) return; const t = now(), c = clock(t), m = yearMap(c.year), d = dayAt(t);
+  box = { x: 26, y: 8, w: w - 28, h: h - 32, n: m.width, year: c.year };
+  y2.clearRect(0, 0, w, h); y2.imageSmoothingEnabled = true; y2.imageSmoothingQuality = 'high'; y2.drawImage(m, box.x, box.y, box.w, box.h);
+  y2.font = '300 14px Jost,system-ui'; y2.fillStyle = '#bdb9b0'; y2.strokeStyle = 'rgba(255,255,255,.17)'; y2.lineWidth = 1; y2.textAlign = 'right'; y2.textBaseline = 'middle';
+  for (const hr of [0, 6, 12, 18, 24]) { const y = box.y + box.h * hr / 24; y2.fillText(hr, box.x - 6, y); if (hr % 24) { y2.beginPath(); y2.moveTo(box.x, y); y2.lineTo(box.x + box.w, y); y2.stroke(); } }
+  y2.textAlign = 'center'; [...'JFMAMJJASOND'].forEach((l, i) => y2.fillText(l, box.x + box.w * (i + .5) / 12, box.y + box.h + 14));
+  const px = box.x + box.w * (dayOf(c) + .5) / box.n, py = box.y + box.h * (c.hour * 60 + c.minute) / 1440;
+  y2.strokeStyle = 'rgba(255,255,255,.65)'; y2.beginPath(); y2.moveTo(px, box.y); y2.lineTo(px, box.y + box.h); y2.stroke();
+  for (const [col, lw] of [['#000', 5], ['#fff', 2]]) { y2.strokeStyle = col; y2.lineWidth = lw; y2.beginPath(); y2.arc(px, py, 6, 0, TAU); y2.stroke(); }
+  const s = Solar.sun(t, loc.lon), alt = Solar.altitude(s.ha, s.dec, loc.lat * RAD) / RAD;
+  const b = document.createElement('b'); b.textContent = `${fLong.format(t)}, ${hm(t)}`;
+  $('read').replaceChildren(b, `. Sun ${Math.abs(alt).toFixed(0)}° ${alt >= 0 ? 'up' : 'below the horizon'}. ${d.rise != null && d.set != null ? `Daylight ${hm(d.rise)} to ${hm(d.set)}, ${length(d.daylight)}.` : d.noonAlt > LEVEL.horizon ? 'The sun stays up all day.' : 'The sun stays down all day.'}`);
+  yc.setAttribute('aria-valuetext', $('read').textContent);
+}
+
+function draw() { drawFace(); drawTable(); drawYear(); }
+function go(t) { stop(true); chosen = t; draw(); }
+
+/* ---------- time-lapses ---------- */
+function run(kind) {
+  if (play && play.kind === kind) return stop(); const from = chosen ?? Date.now(), c = clock(from); play = { kind, at: from };
+  $('pday').textContent = kind === 'day' ? 'Stop' : 'Play a day'; $('pyear').textContent = kind === 'year' ? 'Stop' : 'Play a year';
+  const begin = performance.now();
+  const step = ts => {
+    if (!play || play.kind !== kind) return; const gone = ts - begin;
+    if (gone >= (kind === 'day' ? 60000 : 36500)) return stop();
+    play.at = kind === 'day' ? from + Math.max(0, gone) * 1440 : fromClock(c.year, c.month, c.day + Math.max(0, Math.floor(gone / 100)), c.hour, c.minute);
+    if (kind === 'day' || play.at !== play.last) { play.last = play.at; drawFace(); drawYear(); } play.raf = requestAnimationFrame(step);
+  };
+  play.raf = requestAnimationFrame(step);
+}
+function stop(quiet) { if (play) cancelAnimationFrame(play.raf); play = null; $('pday').textContent = 'Play a day'; $('pyear').textContent = 'Play a year'; if (quiet !== true) draw(); }
+$('pday').onclick = () => run('day'); $('pyear').onclick = () => run('year'); $('back').onclick = () => { chosen = null; stop(); };
+const showClock = () => { $('hdr').classList.toggle('off', !clockOn); $('hide').textContent = clockOn ? 'Hide clock' : 'Show clock'; };
+$('hide').onclick = () => { clockOn = !clockOn; keep('solarClock', clockOn ? 1 : 0); showClock(); };
+
+/* ---------- drag the sun ---------- */
+let drag = null; const angle = e => { const b = cv.getBoundingClientRect(); return [Math.atan2(e.clientX - b.left - geo.cx, geo.cy - e.clientY + b.top), Math.hypot(e.clientX - b.left - geo.cx, e.clientY - b.top - geo.cy) / geo.R]; };
+const onRing = e => { const r = geo ? angle(e)[1] : 0; return r > .72 && r < 1.22; };
+cv.addEventListener('touchstart', e => { if (e.touches.length === 1 && onRing(e.touches[0])) e.preventDefault(); }, { passive: false });     // so the page doesn't scroll instead
+cv.addEventListener('pointerdown', e => { if (!onRing(e)) return; const t = now(), a = angle(e)[0]; drag = { t, last: a, id: e.pointerId }; cv.setPointerCapture(e.pointerId); go(t + Solar.wrap(a - Solar.sun(t, loc.lon).ha) / TAU * DAY); drag.t = chosen; });
+cv.addEventListener('pointermove', e => { if (!drag) { cv.style.cursor = onRing(e) ? 'grab' : ''; return; } if (e.pointerId !== drag.id) return; const a = angle(e)[0]; drag.t += Solar.wrap(a - drag.last) / TAU * DAY; drag.last = a; go(drag.t); });
+for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, () => { drag = null; });
+
+/* ---------- pick a moment of the year, or a date ---------- */
+const pickYear = e => { if (!box) return; const b = yc.getBoundingClientRect(), fx = Math.min(.9999, Math.max(0, (e.clientX - b.left - box.x) / box.w)), fy = Math.min(.9999, Math.max(0, (e.clientY - b.top - box.y) / box.h)); go(fromClock(box.year, 1, 1 + Math.floor(fx * box.n), 0, Math.round(fy * 288) * 5)); };
+yc.addEventListener('pointerdown', e => { yc.setPointerCapture(e.pointerId); pickYear(e); }); yc.addEventListener('pointermove', e => { if (e.buttons) pickYear(e); });
+yc.addEventListener('keydown', e => { const c = clock(now()), m = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 30], ArrowUp: [0, -30], PageDown: [30, 0], PageUp: [-30, 0] }[e.key]; if (!m) return; e.preventDefault(); go(fromClock(c.year, c.month, c.day + m[0], c.hour, c.minute + m[1])); });
+const shift = n => { const c = clock(now()); go(fromClock(c.year, c.month, c.day + n, c.hour, c.minute)); };
+$('prev').onclick = () => shift(-1); $('next').onclick = () => shift(1);
+$('pick').onchange = () => { const v = $('pick').value.split('-').map(Number), c = clock(now()); if (v.length === 3 && v[0] > 1900 && v[0] < 2200) go(fromClock(v[0], v[1], v[2], c.hour, c.minute)); };
+
+/* ---------- place ---------- */
+function setPlace(p, save) {
+  loc = p; if (save) keep('solarLoc', p); formats(); $('where').textContent = p.name || `${p.lat.toFixed(2)}, ${p.lon.toFixed(2)}`;
+  $('iname').value = p.name; $('ilat').value = p.lat; $('ilon').value = p.lon; $('izone').value = p.zone; const i = PLACES.findIndex(q => q[1] === p.lat && q[2] === p.lon); $('city').value = i < 0 ? '' : i; tableKey = ''; draw();
+}
+$('city').append(new Option('A place of my own', '')); PLACES.forEach((p, i) => $('city').append(new Option(p[0], i)));
+$('city').onchange = () => { if ($('city').value !== '') { setPlace(asPlace(PLACES[+$('city').value]), true); $('said').textContent = 'Saved'; } };
+try { $('zones').append(...Intl.supportedValuesOf('timeZone').map(z => new Option(z))); } catch (e) {}
+$('form').onsubmit = e => {
+  e.preventDefault(); const lat = parseFloat($('ilat').value.replace(',', '.')), lon = parseFloat($('ilon').value.replace(',', '.')), zone = $('izone').value.trim();
+  if (!(Math.abs(lat) <= 89.9 && Math.abs(lon) <= 180)) { $('said').textContent = 'Latitude goes from -89.9 to 89.9 and longitude from -180 to 180.'; return; }
+  try { if (zone) new Intl.DateTimeFormat('en', { timeZone: zone }); } catch (err) { $('said').textContent = 'That time zone is not known. Try one like America/Chicago.'; return; }
+  setPlace({ name: $('iname').value.trim(), lat, lon, zone }, true); $('said').textContent = 'Saved';
+};
+
+// Left alone, the buttons fade so the dial can stay up as a clock.
+let rest = 0; const wake = () => { document.body.classList.remove('still'); clearTimeout(rest); rest = setTimeout(() => document.body.classList.add('still'), 10000); };
+for (const k of ['pointerdown', 'pointermove', 'keydown', 'scroll']) addEventListener(k, wake, { passive: true });
+
+wake(); showClock(); formats(); setPlace(loc);
+new ResizeObserver(() => { drawFace(); drawYear(); }).observe(document.body); new ResizeObserver(drawFace).observe(cv);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
+setInterval(() => { if (!play && !drag && chosen == null && !document.hidden) { drawFace(); drawTable(); if (Date.now() % 60000 < 1000) drawYear(); } }, 1000);
+}
+</script>
+</body>
+</html>

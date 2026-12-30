@@ -1,0 +1,11 @@
+// For GitHub's machines only. Maven Central often answers them with "too many requests", so the libraries come from Google's public mirror of it.
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+beforeSettings { settings ->
+    settings.pluginManagement.repositories { google(); maven { url mirror }; gradlePluginPortal() }
+}
+settingsEvaluated { settings ->
+    [settings.pluginManagement.repositories, settings.dependencyResolutionManagement.repositories].each { rs ->
+        rs.all { r -> if (r instanceof MavenArtifactRepository && r.url.toString().contains("repo.maven.apache.org")) r.url = mirror }
+    }
+}
+allprojects { tasks.withType(Test).configureEach { systemProperty "robolectric.dependency.repo.url", mirror } }
